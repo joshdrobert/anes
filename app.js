@@ -15,7 +15,7 @@ function field([label,min,max,example],i){
 }
 function raw(i){return $('v'+i)?.value??document.querySelector('[name=v'+i+']:checked')?.value??''}
 function set(i,v){if($('v'+i))$('v'+i).value=v;else document.querySelectorAll('[name=v'+i+']').forEach(e=>e.checked=String(v)===e.value)}
-function cross(name,[a,b,c]){
+function cross(name,[a,b,c]){if(name==='Dynamic compliance'&&b<=c)return 'Peak pressure must exceed PEEP.'
  if(name==='Mean arterial pressure'&&a<=b)return 'Systolic pressure must exceed diastolic pressure.'
  if(name==='Driving pressure'&&a<b)return 'Plateau pressure must be at least total PEEP.'
  return ''
@@ -45,7 +45,7 @@ function calculate(){
 function show(idx,carry){
  active=idx;current=models[idx];demo=carry?.demo??false;const m=current
  picker.forEach((e,i)=>i===idx?e.setAttribute('aria-current','page'):e.removeAttribute('aria-current'))
- document.title=m.name+' · '+specialty
+ document.title=m.name+' · Tidal Arc'
  $('title').textContent=m.name;$('purpose').textContent=m.purpose;$('hint').textContent=m.limit
  $('fields').innerHTML=m.fields.map(field).join('')
  $('equation').textContent=m.formula
@@ -55,7 +55,7 @@ function show(idx,carry){
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('work').animate([{opacity:.98,transform:'translateY(9px)'},{opacity:1,transform:'translateY(0)'}],{duration:240})
 }
 function route(){
- const id=Math.max(0,models.findIndex(m=>'#'+m.slug===location.hash))
+ const id=Number(document.body.dataset.page)
  const carry=transfer?.id===id&&transfer?.selected?transfer:null;show(id,carry)
 }
 $('pair').onclick=()=>{if(transfer){transfer.selected=true;location.hash=models[transfer.id].slug}}
@@ -86,7 +86,7 @@ function explain([a,b,c,d,e,f,g,h],r){
  }
  const marks=n=>'<div class="marks">'+Array.from({length:n},(_,i)=>'<span class="'+(i<r?'on':'')+'">'+(i+1)+'</span>').join('')+'</div>'
  let body=''
- switch(current.name){
+ switch(current.name){case 'Minute ventilation':body=facts(['Volume per breath',fmt(a/1000)+' L'],['Breath duration',fmt(60/b)+' s']);break;case 'Dynamic compliance':body=facts(['Peak minus PEEP',fmt(b-c)+' cmH₂O'],['Tidal volume',fmt(a)+' mL']);break;
  case 'Simplified Apfel score':body=marks(4)+facts(['Predictors present',r+' of 4']);break
  case 'Mean arterial pressure':body=rule(a,b,'Systolic','Diastolic','mmHg')+facts(['Pulse pressure',fmt(a-b)+' mmHg']);break
  case 'Driving pressure':body=rule(a,b,'Plateau','Total PEEP','cmH₂O');break
