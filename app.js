@@ -5,17 +5,17 @@ let current, last, demo=false, transfer,active,version=0
 const rounds=(n,d=3)=>n===0?'0':Math.abs(n)<.001?Number(n.toPrecision(3)).toString():Number(n.toFixed(d)).toString()
 const choices=(name,i)=>name==='CHA₂DS₂-VA'&&i===2?['Under 65','65–74','75 or older']:name==='Duke treadmill score'&&i===2?['None','Nonlimiting','Exercise-limiting']:null
 function field([label,min,max,example],i){
- const k='v'+i,opt=choices(current.name,i)
+ const k='v'+i,opt=current.options?.[i]??choices(current.name,i)
  const unit=label.match(/ \(([^()]+)\)$/)?.[1]||''
- const title=opt?(current.name==='CHA₂DS₂-VA'?'Age (years)':'Angina during exercise'):label.replace(/ \([^()]+\)$/,'')
+ const title=current.options?.[i]?label.split(' (')[0]:opt?(current.name==='CHA₂DS₂-VA'?'Age (years)':'Angina during exercise'):label.replace(/ \([^()]+\)$/,'')
  if(unit==='yes/no')return '<div class="field" role="group" aria-labelledby="label'+i+'"><span id="label'+i+'">'+title+'</span><div class="switch">'+['No','Yes'].map((x,j)=>'<label><input type="radio" name="'+k+'" value="'+j+'">'+x+'</label>').join('')+'</div></div>'
- if(opt)return '<label class="field">'+title+'<span class="control"><select id="'+k+'"><option value="">Choose</option>'+opt.map((x,j)=>'<option value="'+j+'">'+x+'</option>').join('')+'</select></span></label>'
+ if(opt)return '<label class="field">'+title+'<span class="control"><select id="'+k+'"><option value="">Choose</option>'+opt.map((x,j)=>'<option value="'+(j+min)+'">'+x+'</option>').join('')+'</select></span></label>'
  const integer=unit==='integer'
  return '<label class="field">'+title+'<span class="control"><input id="'+k+'" type="text" autocomplete="off" inputmode="'+(integer?'numeric':min<0?'text':'decimal')+'" placeholder="'+(integer||unit==='fraction'?min+'–'+max:'Enter value')+'" maxlength="18"><span class="unit">'+(integer?'':unit)+'</span></span></label>'
 }
 function raw(i){return $('v'+i)?.value??document.querySelector('[name=v'+i+']:checked')?.value??''}
 function set(i,v){if($('v'+i))$('v'+i).value=v;else document.querySelectorAll('[name=v'+i+']').forEach(e=>e.checked=String(v)===e.value)}
-function cross(name,[a,b,c]){if(name==='Dynamic compliance'&&b<=c)return 'Peak pressure must exceed PEEP.'
+function cross(name,[a,b,c,d,e,f]){if(name==='Static compliance'&&(b<=c))return 'Plateau pressure must exceed total PEEP.';if(name==='Airway resistance'&&(b>a))return 'Plateau pressure cannot exceed peak pressure.';if(name==='A–a oxygen gradient'&&(a*(b-47)<=c/0.8))return 'Check inspired oxygen, barometric pressure and arterial carbon dioxide.';if(name==='Pulse pressure variation'&&(b>a))return 'Maximum pressure cannot be lower than minimum pressure.';if(name==='Dynamic compliance'&&b<=c)return 'Peak pressure must exceed PEEP.'
  if(name==='Mean arterial pressure'&&a<=b)return 'Systolic pressure must exceed diastolic pressure.'
  if(name==='Driving pressure'&&a<b)return 'Plateau pressure must be at least total PEEP.'
  return ''
@@ -86,7 +86,7 @@ function explain([a,b,c,d,e,f,g,h],r){
  }
  const marks=n=>'<div class="marks">'+Array.from({length:n},(_,i)=>'<span class="'+(i<r?'on':'')+'">'+(i+1)+'</span>').join('')+'</div>'
  let body=''
- switch(current.name){case 'Minute ventilation':body=facts(['Volume per breath',fmt(a/1000)+' L'],['Breath duration',fmt(60/b)+' s']);break;case 'Dynamic compliance':body=facts(['Peak minus PEEP',fmt(b-c)+' cmH₂O'],['Tidal volume',fmt(a)+' mL']);break;
+ switch(current.name){case 'Static compliance':body=facts(['Driving pressure',fmt(b-c)+' cmH₂O'],['Tidal volume',fmt(a)+' mL']);break;case 'Airway resistance':body=facts(['Resistive pressure',fmt(a-b)+' cmH₂O'],['Inspiratory flow',fmt(c/60)+' L/s']);break;case 'Predicted body weight':body=facts(['Base',a?'50 kg':'45.5 kg'],['Height term',fmt(0.91*(b-152.4))+' kg']);break;case 'A–a oxygen gradient':body=facts(['Alveolar PO₂',fmt(a*(b-47)-c/0.8)+' mmHg'],['Arterial PO₂',fmt(d)+' mmHg']);break;case 'Arterial oxygen content':body=facts(['Bound',fmt(1.34*a*b/100)+' mL/dL'],['Dissolved',fmt(.003*c)+' mL/dL']);break;case 'Oxygen delivery':body=facts(['Flow',fmt(10*a)+' dL/min'],['Content',fmt(b)+' mL/dL']);break;case 'Pulse pressure variation':body=facts(['Pulse pressure range',fmt(a-b)+' mmHg'],['Midpoint',fmt((a+b)/2)+' mmHg']);break;case 'Body surface area':body=facts(['Height',fmt(a/100)+' m'],['Mass',fmt(b)+' kg']);break;case 'Estimated blood volume':body=facts(['Height',fmt(b/100)+' m'],['Volume',fmt(r*1000)+' mL']);break;case 'Train-of-four ratio':body=facts(['T4 relative to T1',fmt(r*100)+'%'],['Reference',fmt(a)+' units']);break;case 'Minute ventilation':body=facts(['Volume per breath',fmt(a/1000)+' L'],['Breath duration',fmt(60/b)+' s']);break;case 'Dynamic compliance':body=facts(['Peak minus PEEP',fmt(b-c)+' cmH₂O'],['Tidal volume',fmt(a)+' mL']);break;
  case 'Simplified Apfel score':body=marks(4)+facts(['Predictors present',r+' of 4']);break
  case 'Mean arterial pressure':body=rule(a,b,'Systolic','Diastolic','mmHg')+facts(['Pulse pressure',fmt(a-b)+' mmHg']);break
  case 'Driving pressure':body=rule(a,b,'Plateau','Total PEEP','cmH₂O');break
