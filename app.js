@@ -21,7 +21,7 @@ function cross(name,[a,b,c,d,e,f]){if(name==='Static compliance'&&(b<=c))return 
  return ''
 }
 function calculate(){
- version++;$('fields').inert=demo;if($('quick'))$('quick').inert=demo;$('breakdown').replaceChildren();$('mode').hidden=!demo;$('clear').textContent=demo?'Start blank':'Clear';last=null;transfer=null;$('copy').disabled=true;$('copy').textContent='Copy result';$('pair').hidden=true;$('value').textContent='';$('summary').textContent=''
+ version++;$('manualCopy')?.remove();$('insight')?.remove();$('fields').inert=demo;if($('quick'))$('quick').inert=demo;$('breakdown').replaceChildren();$('mode').hidden=!demo;$('clear').textContent=demo?'Start blank':'Clear';last=null;transfer=null;$('copy').disabled=true;$('copy').textContent='Copy result';$('pair').hidden=true;$('value').textContent='';$('summary').textContent=''
  const nums=[];let error='',missing=0
  current.fields.forEach(([label,min,max],i)=>{
   const rawValue=raw(i).trim().replace('−','-'),x=Number(rawValue)
@@ -38,7 +38,7 @@ function calculate(){
  if(!Number.isFinite(result)){$('summary').textContent='Check the values and units.';return}
  explain(nums,result);last=rounds(result)+' '+current.unit
  $('value').textContent=rounds(result);$('summary').textContent=' '+current.unit
- $('copy').disabled=false
+ $('copy').disabled=false;measurementCheck(nums,result)
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('value').animate([{opacity:.6,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:180})
  const pair=(id,values,text)=>{transfer={id,values,demo};$('pair').hidden=false;$('pair').textContent=text+' →'}
 }
@@ -65,7 +65,7 @@ $('fields').oninput=()=>{calculate()}
 $('copy').onclick=async()=>{
  if(last===null)return
  const v=version,text=(demo?'Example · ':'')+current.name+' — '+last+'\n'+current.fields.map(([l],i)=>l+' '+(l.includes('yes/no')?(raw(i)==='1'?'Yes':'No'):$('v'+i)?.selectedOptions?.[0]?.textContent??raw(i))).join(' · ')+'\n'+current.url
- try{await navigator.clipboard.writeText(text);if(v===version)$('copy').textContent='Copied'}catch{if(v===version){const range=document.createRange();range.selectNodeContents($('readout'));getSelection().removeAllRanges();getSelection().addRange(range);$('copy').textContent='Select and copy'}}
+ try{await navigator.clipboard.writeText(text);if(v===version)$('copy').textContent='Copied'}catch{if(v===version){$('manualCopy')?.remove();const note=document.createElement('textarea');note.id='manualCopy';note.readOnly=true;note.setAttribute('aria-label','Result with measurements and source');note.value=text;$('fields').before(note);note.focus();note.select();$('copy').textContent='Select and copy'}}
 }
 addEventListener('hashchange',()=>{route();$('title').focus({preventScroll:true});if(innerWidth<761)$('work').scrollIntoView({block:'start'})})
 addEventListener('pageshow',e=>{if(e.persisted)show(active)})
@@ -108,3 +108,20 @@ function reflectInputs(){
  }
 }
 new MutationObserver(reflectInputs).observe($('summary'),{childList:true})
+
+
+function measurementCheck(_,pbw){
+ if(current.slug!=='predicted-weight')return
+ $('breakdown').insertAdjacentHTML('afterend','<section class="insight" id="insight"><strong>Index a measured breath</strong><label class="field">Delivered tidal volume (mL, optional)<span class="control"><input id="delivered" autocomplete="off" inputmode="decimal" maxlength="12" placeholder="Enter mL"></span></label><output aria-live="polite" id="indexed"></output></section>')
+ const input=$('delivered'),base=last
+ input.oninput=()=>{
+  version++;last=base;$('manualCopy')?.remove();$('copy').textContent='Copy result'
+  const v=input.value.trim(),valid=/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(v)&&+v>0&&+v<=5000
+  input.setAttribute('aria-invalid',String(!!v&&!valid))
+  $('copy').disabled=!!v&&!valid
+  const value=rounds(+v/pbw)+' mL/kg PBW'
+  $('indexed').textContent=!v?'':valid?value:'Enter a positive volume up to 5000 mL.'
+  if(valid)last+=' · Delivered VT '+v+' mL · '+value
+ }
+ if(demo){input.value='450';input.readOnly=true;input.oninput()}
+}
